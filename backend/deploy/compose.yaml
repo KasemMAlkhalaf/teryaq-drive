@@ -1,0 +1,30 @@
+# Public demo: drive.kasemalkhalaf.org. Joins the Teryaq stack's network so
+# its Caddy (service "web") proxies to this container as "drive", and the
+# container reaches Teryaq Bank as "bank-api".
+#   cd /opt/drive && docker compose -f deploy/compose.yaml up -d
+name: teryaq-drive
+
+services:
+  drive:
+    build: ..
+    image: teryaq-drive
+    container_name: drive
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DRIVE_WEBROOT: /app/webroot
+    volumes:
+      - drive_data:/data
+    networks: [teryaq]
+    mem_limit: 400m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  drive_data:
+
+networks:
+  teryaq:
+    name: teryaq-demo_default
+    external: true

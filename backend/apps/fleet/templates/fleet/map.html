@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  #map { height: 70vh; border-radius: 10px; margin-top: 10px; }
+  .legend span { display:inline-block; margin-inline-end:16px; }
+  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-inline-end:5px; vertical-align:middle; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="legend" id="legend"></div>
+<div id="map"></div>
+<p style="color:#888">بتتحدّث كل 10 ثواني.</p>
+<script>
+const colors = {available:'#1A9C7E', reserved:'#E08A1E', in_use:'#1E6FD9', service:'#888'};
+const labels = {available:'متاحة', reserved:'محجوزة', in_use:'برحلة', service:'بالصيانة'};
+const map = L.map('map').setView([33.5138, 36.2765], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap'}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function load(){
+  const d = await (await fetch('{% url "fleet-map-data" %}')).json();
+  layer.clearLayers();
+  for (const c of d.cars){
+    L.circleMarker([c.lat, c.lng], {radius:8, color:'#fff', weight:2, fillColor:colors[c.status], fillOpacity:1})
+      .bindPopup(`<b>${esc(c.name)}</b><br>${esc(c.plate)}<br>${esc(c.status_label)} · ${c.level}%` + (c.who ? `<br>${esc(c.who)}` : '') +
+                 `<br><a href="/admin/fleet/car/${c.id}/change/">فتح</a>`)
+      .addTo(layer);
+  }
+  document.getElementById('legend').innerHTML = Object.keys(labels).map(k =>
+    `<span><i class="dot" style="background:${colors[k]}"></i>${labels[k]}: ${d.counts[k] || 0}</span>`).join('');
+}
+load(); setInterval(load, 10000);
+</script>
+{% endblock %}

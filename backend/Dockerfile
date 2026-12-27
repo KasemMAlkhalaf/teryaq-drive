@@ -1,0 +1,15 @@
+# Teryaq Drive backend: one container (gunicorn + whitenoise) serving the API,
+# the staff admin and, in the demo, the app's web build from webroot/.
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DJANGO_DEBUG=0 \
+    DATABASE_URL=sqlite:////data/db.sqlite3 DRIVE_MEDIA_ROOT=/data/media
+WORKDIR /app
+RUN mkdir -p /data/media
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
+COPY . .
+RUN DJANGO_SECRET_KEY=build python manage.py collectstatic --noinput
+RUN if [ -d webroot ]; then python -m whitenoise.compress -q webroot; fi
+EXPOSE 8000
+# seed_demo is idempotent, so running it on every start is safe.
+CMD ["sh", "-c", "python manage.py migrate --noinput && (python manage.py seed_demo || true) && exec gunicorn config.wsgi -b 0.0.0.0:8000 -w 2 --threads 4 --timeout 60 --access-logfile -"]
